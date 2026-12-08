@@ -8,9 +8,17 @@
 
 #include <GLFW/glfw3.h>
 #include <iostream>
+#include <string>
 
-int main() {
+int main(int argc, char** argv) {
     using namespace solar;
+
+    bool smokeTest = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--smoke-test") {
+            smokeTest = true;
+        }
+    }
 
     Window window;
     if (!window.init(Config::kDefaultWindowWidth, Config::kDefaultWindowHeight, Config::kWindowTitle)) {
@@ -34,23 +42,14 @@ int main() {
 
     Hud hud;
     if (!hud.init()) {
-        std::cerr << "[Main] HUD font initialization failed (continuing without HUD).\n";
+        std::cerr << "[Main] HUD font initialization failed.\n";
+        if (smokeTest) {
+            return 1;
+        }
     }
 
     size_t focusedIndex = 0; // Start orbiting the Sun (0) so the system stays centered
     bool showLabels = true;
-
-    double lastTime = glfwGetTime();
-    double fpsTimer = 0.0;
-    int fpsFrames = 0;
-    int currentFps = 60;
-
-    auto keyTriggered = [](GLFWwindow* win, int key, bool& prev) {
-        const bool down = glfwGetKey(win, key) == GLFW_PRESS;
-        const bool triggered = down && !prev;
-        prev = down;
-        return triggered;
-    };
 
     auto focusBody = [&](size_t index) {
         const auto& bodies = solarSystem.bodies();
@@ -74,6 +73,66 @@ int main() {
         if (camera.mode() == CameraMode::Orbit) {
             focusBody(focusedIndex);
         }
+    };
+
+    if (smokeTest) {
+        // Exercise multiple focus targets, scale modes, camera modes, and wireframe
+        // while asserting zero OpenGL errors across every rendered pass.
+        for (int frame = 0; frame < 5; ++frame) {
+            window.pollEvents();
+            clock.update(0.1);
+            solarSystem.update(clock.elapsedDays());
+
+            if (frame == 1) focusBody(3); // Earth + Moon + clouds
+            if (frame == 2) { focusBody(6); toggleScale(); } // Saturn + rings + Wide scale
+            if (frame == 3) { camera.toggleMode(); renderer.setWireframe(true); }
+            if (frame == 4) { toggleScale(); renderer.setWireframe(false); focusBody(0); }
+
+            const auto& bodies = solarSystem.bodies();
+            const auto& transforms = solarSystem.transforms();
+            if (camera.mode() == CameraMode::Orbit && focusedIndex < transforms.size()) {
+                camera.setOrbitTarget(transforms[focusedIndex].worldPosition);
+            }
+            camera.update(0.016f, InputState{});
+
+            renderer.render(solarSystem, camera, window.aspectRatio(), clock.elapsedDays());
+
+            HudState hudState;
+            hudState.focusedIndex = focusedIndex;
+            hudState.focusedName = focusedIndex < bodies.size() ? bodies[focusedIndex].name : "";
+            hudState.elapsedDays = clock.elapsedDays();
+            hudState.daysPerSecond = clock.daysPerSecond();
+            hudState.cameraMode = camera.mode();
+            hudState.scaleMode = solarSystem.scaleMode();
+            hudState.showOrbits = renderer.showOrbits();
+            hudState.showLabels = showLabels;
+            hudState.wireframe = renderer.isWireframe();
+            hudState.fps = 60;
+
+            hud.draw(solarSystem, camera, hudState, glm::vec2(0.0f), window.width(), window.height());
+            window.swapBuffers();
+
+            GLenum glErr = GL_NO_ERROR;
+            while ((glErr = glGetError()) != GL_NO_ERROR) {
+                std::cerr << "[SmokeTest] OpenGL error 0x" << std::hex << glErr << std::dec
+                          << " on frame " << frame << "\n";
+                return 1;
+            }
+        }
+        std::cout << "[SmokeTest] PASSED: 5 frames rendered with 0 OpenGL errors.\n";
+        return 0;
+    }
+
+    double lastTime = glfwGetTime();
+    double fpsTimer = 0.0;
+    int fpsFrames = 0;
+    int currentFps = 60;
+
+    auto keyTriggered = [](GLFWwindow* win, int key, bool& prev) {
+        const bool down = glfwGetKey(win, key) == GLFW_PRESS;
+        const bool triggered = down && !prev;
+        prev = down;
+        return triggered;
     };
 
     bool prevSpace = false;
