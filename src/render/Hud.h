@@ -10,6 +10,9 @@
 
 namespace solar {
 
+/**
+ * User action emitted when a button in the corner control panel is clicked.
+ */
 enum class HudAction {
     None,
     ToggleCollapse,
@@ -27,6 +30,9 @@ enum class HudAction {
     ResetView
 };
 
+/**
+ * Snapshot of simulation and render state displayed inside the corner HUD.
+ */
 struct HudState {
     size_t focusedIndex = 0;
     std::string focusedName;
@@ -42,6 +48,9 @@ struct HudState {
     int fps = 0;
 };
 
+/**
+ * Screen-space clickable button rectangle and display metadata.
+ */
 struct HudButton {
     float x = 0.0f;
     float y = 0.0f;
@@ -53,24 +62,42 @@ struct HudButton {
 };
 
 /**
- * Corner control panel (time speed, focus selector, view toggles, controls help)
- * and 3D projected planet labels rendered with TextRenderer.
+ * Interactive corner control panel (time speed, body focus cycling, view toggles,
+ * controls help) and 3D projected planet labels rendered with TextRenderer.
  */
 class Hud {
 public:
+    /** Initializes the underlying TextRenderer with the bitmap font atlas. */
     bool init();
 
+    /**
+     * Returns true if the cursor lies inside the visible corner panel bounds,
+     * allowing Window to block accidental camera drags over UI controls.
+     */
     bool isPointOverPanel(const glm::vec2& cursor) const;
+
+    /**
+     * Hit-tests clickable buttons when leftClicked is true and returns the triggered HudAction.
+     */
     HudAction handleMouse(const glm::vec2& cursor, bool leftClicked);
 
+    /**
+     * Renders 3D projected planet labels followed by the 2D corner control panel,
+     * preserving existing depth, cull, blend, and polygon-mode GL state.
+     */
     void draw(const SolarSystem& system, const Camera& camera, const HudState& state,
               const glm::vec2& cursor, int screenWidth, int screenHeight) const;
 
+    /** Collapses or expands the corner control panel body (leaving the header bar visible). */
     void toggleCollapsed() { m_collapsed = !m_collapsed; }
+    /** Returns true if the corner panel is currently collapsed to its header bar. */
     bool isCollapsed() const { return m_collapsed; }
 
 private:
+    /** Builds the shared button layout used for both rendering and mouse hit-testing. */
     std::vector<HudButton> buildButtons(const HudState& state) const;
+
+    /** Projects visible 3D celestial body coordinates to 2D screen labels via glm::project. */
     void drawLabels(const SolarSystem& system, const Camera& camera, const HudState& state,
                     int screenWidth, int screenHeight) const;
 

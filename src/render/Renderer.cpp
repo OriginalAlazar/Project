@@ -15,6 +15,10 @@ namespace solar {
 
 namespace {
 
+/**
+ * Returns a distinct sRGB fallback tint per celestial body when its texture
+ * file is absent from assets/textures/.
+ */
 std::array<unsigned char, 3> fallbackColorForBody(const std::string& name) {
     if (name == "Sun")      return {255, 210, 105};
     if (name == "Mercury")  return {165, 160, 155};
@@ -36,6 +40,11 @@ std::array<unsigned char, 3> fallbackColorForBody(const std::string& name) {
     return {160, 160, 160};
 }
 
+/**
+ * Attempts to load a texture relative to the configured asset directory.
+ * Returns false quietly if the file does not exist on disk so optional assets
+ * trigger clean fallback colors instead of error noise.
+ */
 bool tryLoadTexture(const std::string& relativePath, bool srgb, Texture& outTex) {
     if (relativePath.empty()) {
         return false;
@@ -106,9 +115,11 @@ bool Renderer::init(const SolarSystem& system) {
         return false;
     }
 
+    // One shared unit sphere mesh is reused for the Sun, all 8 planets, all moons, and clouds.
     const SphereData sphereData = SphereGenerator::generate(48, 64);
     m_sphereMesh.upload(sphereData.vertices, sphereData.indices);
     initOrbitMesh(128);
+    // Low-intensity linear specular fallback keeps non-ocean planets matte rather than glossy.
     m_defaultSpecular.createSolidRGBA(45, 45, 45, 255, false);
 
     const auto& bodies = system.bodies();
@@ -132,22 +143,23 @@ bool Renderer::init(const SolarSystem& system) {
             tex.diffuse.createSolidRGBA(rgb[0], rgb[1], rgb[2], 255, true);
         }
 
+        // Color maps (diffuse, night) load as sRGB; data masks (specular, clouds, normal) load linear.
         tex.hasSpecular = tryLoadTexture(body.specularPath, false, tex.specular);
         tex.hasNight = tryLoadTexture(body.nightPath, true, tex.night);
         tex.hasClouds = tryLoadTexture(body.cloudsPath, false, tex.clouds);
         tex.hasNormal = tryLoadTexture(body.normalPath, false, tex.normal);
     }
 
-    // Starfield skybox (equirectangular Milky Way cubemap with procedural fallback)
+    // Load equirectangular Milky Way cubemap, falling back to procedural stars if missing.
     const std::string starsPath = Config::assetPath("textures/stars_milky_way.jpg");
     if (!std::filesystem::exists(starsPath) || !m_skybox.loadEquirectangular(starsPath, 512)) {
         m_skybox.initProceduralStars(512);
     }
 
-    // Saturn rings in Saturn-radius multiples (1.25 -> 2.35 clears Titan at 3.60/1.40 = 2.57)
+    // Saturn rings in Saturn-radius multiples (1.25 -> 2.35 clears Titan at 3.60/1.40 = 2.57).
     m_saturnRings.init(1.25f, 2.35f, "textures/saturn_rings.png", 128);
 
-    // Instanced asteroid belt between Mars (27.5) and Jupiter (42.0)
+    // Deterministic instanced asteroid belt placed between Mars (27.5) and Jupiter (42.0).
     m_asteroidBelt.init(2200, 31.5f, 37.5f, Config::kAsteroidSeed);
 
     std::cout << "[Renderer] Loaded " << loadedDiffuseCount << "/" << bodies.size()
@@ -157,7 +169,7 @@ bool Renderer::init(const SolarSystem& system) {
 
 void Renderer::render(const SolarSystem& system, const Camera& camera,
                       float aspectRatio, double elapsedDays) const {
-    // 1. Clear color and depth buffers
+    // 1. Clear color and depth buffers for the new frame.
     glClearColor(0.01f, 0.012f, 0.025f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
@@ -169,7 +181,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
     const auto& bodies = system.bodies();
     const auto& transforms = system.transforms();
 
-    // 2. Draw opaque bodies (Sun emissive, planets/moons Blinn-Phong)
+    // 2. Draw opaque bodies (Sun with emissive shader; planets and moons with Blinn-Phong).
     for (size_t i = 0; i < bodies.size(); ++i) {
         const glm::mat4& model = transforms[i].modelMatrix;
         const BodyTextures& tex = m_bodyTextures[i];
@@ -187,6 +199,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
             m_litShader.setMat4("uModel", model);
             m_litShader.setMat4("uView", view);
             m_litShader.setMat4("uProj", proj);
+            // Normal matrix preserves normal orthogonality under non-uniform scaling.
             m_litShader.setMat3("uNormalMatrix", glm::inverseTranspose(glm::mat3(model)));
             m_litShader.setVec3("uLightPos", lightPos);
             m_litShader.setVec3("uLightColor", lightColor);
@@ -207,7 +220,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
         m_sphereMesh.draw();
     }
 
-    // 3. Draw instanced asteroid belt and orbit lines
+    // 3. Draw instanced asteroid belt and alpha-blended XZ orbit lines.
     m_asteroidBelt.draw(view, proj, elapsedDays,
                         system.distanceScale(), system.sizeScale(),
                         lightPos, lightColor, camera.position());
@@ -215,7 +228,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
     if (m_showOrbits && m_orbitVao != 0 && m_orbitVertexCount > 0) {
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(GL_FALSE);
+        glDepthMask(GL_FALSE); // Orbit lines do not occlude objects behind them.
 
         m_orbitShader.use();
         m_orbitShader.setMat4("uView", view);
@@ -230,6 +243,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
                 continue;
             }
 
+            // Center planetary orbits at the origin and moon orbits at their parent's world position.
             glm::vec3 center(0.0f);
             if (body.parentIndex >= 0 && static_cast<size_t>(body.parentIndex) < i) {
                 center = transforms[static_cast<size_t>(body.parentIndex)].worldPosition;
@@ -254,7 +268,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
         glDisable(GL_BLEND);
     }
 
-    // 4. Draw skybox after all opaque geometry (always filled even in wireframe debug mode)
+    // 4. Draw skybox after all opaque geometry (always filled even during wireframe inspection).
     if (m_wireframe) {
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     }
@@ -263,7 +277,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
         glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
     }
 
-    // 5. Draw transparent objects (Saturn's rings & Earth's clouds) sorted back-to-front
+    // 5. Draw transparent objects (Saturn's rings & Earth's clouds) sorted back-to-front.
     struct TransparentItem {
         enum Kind { SaturnRings, EarthClouds } kind;
         float distSq;
@@ -280,6 +294,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
     }
 
     if (!transparentQueue.empty()) {
+        // Painter's order: draw the farther transparent object first so alpha blending composes accurately.
         std::sort(transparentQueue.begin(), transparentQueue.end(),
                   [](const TransparentItem& a, const TransparentItem& b) {
                       return a.distSq > b.distSq;
@@ -287,7 +302,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
 
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        glDepthMask(GL_FALSE);
+        glDepthMask(GL_FALSE); // Keep depth test enabled against opaque planets, but disable depth writes.
 
         const float sizeScale = system.sizeScale();
         for (const auto& item : transparentQueue) {
@@ -302,6 +317,7 @@ void Renderer::render(const SolarSystem& system, const Camera& camera,
             } else {
                 const size_t idx = static_cast<size_t>(m_earthIndex);
                 const PlanetData& earth = bodies[idx];
+                // Cloud shell rotates slightly faster (1.15x) than Earth's surface for subtle atmospheric drift.
                 const float cloudSpin = (earth.spinPeriod != 0.0f)
                     ? static_cast<float>((elapsedDays / static_cast<double>(earth.spinPeriod)) * glm::two_pi<double>() * 1.15)
                     : 0.0f;

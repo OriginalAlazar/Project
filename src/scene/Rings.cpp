@@ -27,6 +27,7 @@ bool Rings::init(float innerRadius, float outerRadius, const std::string& textur
     } else {
         m_texture.createSolidRGBA(215, 195, 155, 180, true);
     }
+    // Clamp radial UVs so inner and outer edges do not bleed across u = 0 / 1.
     m_texture.setClampToEdge();
 
     std::vector<Vertex> vertices;
@@ -37,6 +38,7 @@ bool Rings::init(float innerRadius, float outerRadius, const std::string& textur
     const float twoPi = glm::two_pi<float>();
     const glm::vec3 up(0.0f, 1.0f, 0.0f);
 
+    // Build an annulus strip in the XZ plane with u=0 at innerRadius and u=1 at outerRadius.
     for (int i = 0; i <= segments; ++i) {
         const float angle = (static_cast<float>(i) / static_cast<float>(segments)) * twoPi;
         const float c = std::cos(angle);
@@ -79,6 +81,7 @@ void Rings::draw(const glm::mat4& model, const glm::mat4& view, const glm::mat4&
         return;
     }
 
+    // Disable backface culling so the flat ring plane is visible from both above and below.
     glDisable(GL_CULL_FACE);
 
     m_shader.use();

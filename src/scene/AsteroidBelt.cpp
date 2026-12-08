@@ -33,7 +33,7 @@ bool AsteroidBelt::init(int count, float innerRadius, float outerRadius, unsigne
         return false;
     }
 
-    // Build a low-poly faceted rock from a sphere with deterministic displacement
+    // Build a low-poly faceted rock from a sphere with deterministic radial displacement.
     SphereData rock = SphereGenerator::generate(6, 9);
     std::mt19937 rockRng(seed + 17u);
     std::uniform_real_distribution<float> jitter(0.75f, 1.25f);
@@ -42,7 +42,7 @@ bool AsteroidBelt::init(int count, float innerRadius, float outerRadius, unsigne
                            + 0.08f * (jitter(rockRng) - 1.0f);
         v.position *= factor;
     }
-    // Recompute smoothed vertex normals after displacement
+    // Recompute area-weighted vertex normals so faceted shading matches the displaced rock shape.
     for (auto& v : rock.vertices) {
         v.normal = glm::vec3(0.0f);
     }
@@ -63,7 +63,7 @@ bool AsteroidBelt::init(int count, float innerRadius, float outerRadius, unsigne
     }
     m_mesh.upload(rock.vertices, rock.indices);
 
-    // Deterministic per-instance model matrices
+    // Populate deterministic per-instance model matrices so every run produces the same belt.
     std::mt19937 rng(seed);
     std::uniform_real_distribution<float> distAngle(0.0f, glm::two_pi<float>());
     std::uniform_real_distribution<float> distRadius(innerRadius, outerRadius);
@@ -87,6 +87,7 @@ bool AsteroidBelt::init(int count, float innerRadius, float outerRadius, unsigne
             axis = glm::vec3(0.0f, 1.0f, 0.0f);
         }
         model = glm::rotate(model, distAngle(rng), glm::normalize(axis));
+        // Non-uniform rock proportions showcase normal-matrix shading on irregular shapes.
         model = glm::scale(model, glm::vec3(distScale(rng), distScale(rng) * 0.78f, distScale(rng) * 1.15f));
         matrices.push_back(model);
     }
@@ -99,7 +100,8 @@ bool AsteroidBelt::init(int count, float innerRadius, float outerRadius, unsigne
                  matrices.data(),
                  GL_STATIC_DRAW);
 
-    // mat4 occupies vertex attribute locations 4, 5, 6, 7 (one vec4 column each)
+    // A mat4 exceeds the 4-float limit per attribute slot, so bind it as 4 vec4 columns
+    // on locations 4..7 with divisor=1 (advancing once per instance rather than per vertex).
     for (GLuint col = 0; col < 4; ++col) {
         const GLuint loc = 4 + col;
         glEnableVertexAttribArray(loc);
@@ -122,7 +124,7 @@ void AsteroidBelt::draw(const glm::mat4& view, const glm::mat4& proj, double ela
         return;
     }
 
-    // Slow ~1700-day revolution period between Mars (687d) and Jupiter (4333d)
+    // Slow ~1700-day revolution period placed between Mars (687d) and Jupiter (4333d).
     const float beltAngle = static_cast<float>((elapsedDays / 1700.0) * glm::two_pi<double>());
     const glm::mat4 beltSpin = glm::rotate(glm::mat4(1.0f), beltAngle, glm::vec3(0.0f, 1.0f, 0.0f));
 

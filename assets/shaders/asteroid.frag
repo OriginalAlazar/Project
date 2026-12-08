@@ -1,4 +1,5 @@
 #version 330 core
+// Blinn-Phong fragment shader for instanced rocky asteroids.
 
 in vec3 vWorldPos;
 in vec3 vNormal;
@@ -15,7 +16,7 @@ void main() {
     vec3 V = normalize(uViewPos - vWorldPos);
     vec3 H = normalize(L + V);
 
-    vec3 albedo = vec3(0.32, 0.29, 0.26); // Rocky silicate linear base color
+    vec3 albedo = vec3(0.32, 0.29, 0.26); // Matte silicate rock base color in linear space.
     vec3 ambient = 0.05 * albedo * uLightColor;
     float diff = max(dot(N, L), 0.0);
     vec3 diffuse = diff * albedo * uLightColor;

@@ -1,4 +1,5 @@
 #version 330 core
+// Fragment shader sampling alpha glyphs from the 16x16 monospace bitmap font atlas.
 
 in vec2 vTexCoord;
 

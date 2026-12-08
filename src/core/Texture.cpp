@@ -33,6 +33,7 @@ void Texture::destroy() {
 }
 
 bool Texture::load(const std::string& path, bool srgb) {
+    // Flip vertically so image top row aligns with OpenGL UV v = 1.0 (North pole).
     stbi_set_flip_vertically_on_load(1);
 
     int width = 0;
@@ -45,6 +46,7 @@ bool Texture::load(const std::string& path, bool srgb) {
         return false;
     }
 
+    // Choose sRGB internal formats for color textures so hardware linearizes samples on fetch.
     GLenum externalFormat = GL_RGB;
     GLenum internalFormat = srgb ? GL_SRGB8 : GL_RGB8;
     if (channels == 1) {
@@ -63,11 +65,13 @@ bool Texture::load(const std::string& path, bool srgb) {
                  width, height, 0, externalFormat, GL_UNSIGNED_BYTE, pixels);
     glGenerateMipmap(GL_TEXTURE_2D);
 
+    // Equirectangular planet maps wrap horizontally (S) and clamp at the poles (T).
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
 
+    // Anisotropic filtering is an extension in OpenGL 3.3; guard to avoid GL_INVALID_ENUM.
     if (GLAD_GL_EXT_texture_filter_anisotropic) {
         GLfloat maxAniso = 1.0f;
         glGetFloatv(GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT, &maxAniso);

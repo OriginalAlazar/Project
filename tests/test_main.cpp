@@ -8,10 +8,15 @@
 #include <iostream>
 #include <vector>
 
+/**
+ * Headless CTest suite verifying CPU-side geometry, simulation clock,
+ * and hierarchical transform invariants without requiring an OpenGL context.
+ */
 namespace {
 
 int gFailures = 0;
 
+/** Records a failure message if `cond` evaluates to false. */
 void expectTrue(bool cond, const char* msg) {
     if (!cond) {
         std::cerr << "[FAIL] " << msg << "\n";
@@ -19,6 +24,7 @@ void expectTrue(bool cond, const char* msg) {
     }
 }
 
+/** Validates SphereGenerator counts, normals, tangents, UV seams, and CCW outward winding. */
 void testSphereGenerator() {
     const int stacks = 16;
     const int slices = 32;
@@ -71,6 +77,7 @@ void testSphereGenerator() {
     }
 }
 
+/** Validates SimClock advancement, pause/resume, time reversal, speed clamping, and reset. */
 void testSimClock() {
     solar::SimClock clock(10.0);
     clock.update(2.0);
@@ -102,6 +109,7 @@ void testSimClock() {
                "SimClock reset restores defaults");
 }
 
+/** Validates that children orbit parent worldPosition without inheriting parent spin or scale. */
 void testHierarchyIsolation() {
     // Verify Moon orbits Earth's world position without inheriting Earth's scale or spin
     std::vector<solar::PlanetData> bodies = {
@@ -133,6 +141,7 @@ void testHierarchyIsolation() {
                "LessCompressed sizeScale scales Moon radius independently");
 }
 
+/** Validates ordering, clearance across scale modes, and retrograde orbits in defaultSolarSystemData(). */
 void testDefaultSolarSystemData() {
     const auto bodies = solar::defaultSolarSystemData();
     expectTrue(bodies.size() == 17, "Default solar system has Sun, 8 planets, and 8 major moons");

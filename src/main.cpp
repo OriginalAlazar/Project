@@ -10,6 +10,11 @@
 #include <iostream>
 #include <string>
 
+/**
+ * Application entry point for the OpenGL 3.3 Core Solar System viewer.
+ * Supports `--smoke-test` to run an automated 5-frame GPU render check and
+ * assert zero OpenGL errors; otherwise launches the interactive render loop.
+ */
 int main(int argc, char** argv) {
     using namespace solar;
 
@@ -51,6 +56,7 @@ int main(int argc, char** argv) {
     size_t focusedIndex = 0; // Start orbiting the Sun (0) so the system stays centered
     bool showLabels = true;
 
+    // Focuses the Orbit camera on body `index` (or resets overview for the Sun at index 0).
     auto focusBody = [&](size_t index) {
         const auto& bodies = solarSystem.bodies();
         const auto& transforms = solarSystem.transforms();
@@ -66,6 +72,7 @@ int main(int argc, char** argv) {
         }
     };
 
+    // Switches between Friendly and LessCompressed scales and re-frames the focused body.
     auto toggleScale = [&]() {
         solarSystem.toggleScaleMode();
         camera.setScaleMode(solarSystem.scaleMode());
@@ -128,6 +135,7 @@ int main(int argc, char** argv) {
     int fpsFrames = 0;
     int currentFps = 60;
 
+    // Edge-triggered key helper so held keys fire toggles once per press.
     auto keyTriggered = [](GLFWwindow* win, int key, bool& prev) {
         const bool down = glfwGetKey(win, key) == GLFW_PRESS;
         const bool triggered = down && !prev;

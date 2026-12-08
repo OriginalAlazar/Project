@@ -1,4 +1,5 @@
 #version 330 core
+// Fragment shader for translucent orbital path rings.
 
 uniform vec3 uOrbitColor;
 uniform float uOrbitAlpha;

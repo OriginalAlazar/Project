@@ -5,15 +5,19 @@
 
 namespace solar {
 
+/**
+ * Selects between a compact, easy-to-inspect scene scale and a wider
+ * less-compressed layout (toggled at runtime via M or the HUD).
+ */
 enum class ScaleMode {
-    Friendly,
-    LessCompressed
+    Friendly,       ///< Default visually balanced sizes and orbit radii.
+    LessCompressed  ///< Wider orbit distances (2.5x) and smaller bodies (0.7x).
 };
 
 /**
  * Central configuration constants and asset path resolution.
- * Keeps camera frustum, window defaults, and scale-mode multipliers in one place
- * so every module stays consistent.
+ * Keeps camera frustum, zoom limits, texture unit contracts, and scale-mode
+ * multipliers in one place so every module stays consistent.
  */
 struct Config {
     static constexpr int kDefaultWindowWidth = 1280;
@@ -21,7 +25,7 @@ struct Config {
     static constexpr const char* kWindowTitle = "Solar System - OpenGL 3.3";
 
     // Camera frustum (looks down -Z in right-handed view space, +Y up).
-    // Near plane is kept >= 0.2 to preserve 24-bit depth precision at large distances.
+    // Near plane is kept >= 0.2 to preserve 24-bit depth buffer precision at large distances.
     static constexpr float kFovRadians = 0.78539816339f; // 45 degrees
     static constexpr float kMinFovDegrees = 18.0f;
     static constexpr float kMaxFovDegrees = 75.0f;
@@ -29,7 +33,7 @@ struct Config {
     static constexpr float kFarPlaneFriendly = 2000.0f;
     static constexpr float kFarPlaneLessCompressed = 10000.0f;
 
-    // Zoom / distance bounds so the user cannot clip inside bodies or get lost
+    // Zoom and distance bounds so the camera cannot clip inside bodies or drift away.
     static constexpr float kDefaultOverviewDistance = 62.0f;
     static constexpr float kMinOrbitZoom = 2.0f;
     static constexpr float kMaxOrbitZoomFriendly = 220.0f;
@@ -37,23 +41,26 @@ struct Config {
     static constexpr float kMaxFlyDistanceFriendly = 240.0f;
     static constexpr float kMaxFlyDistanceLessCompressed = 560.0f;
 
-    // Fixed texture unit assignments (shared contract with all shaders)
+    // Fixed texture unit assignments (shared contract across all GLSL shaders).
     static constexpr int kUnitDiffuse = 0;
     static constexpr int kUnitSpecular = 1;
     static constexpr int kUnitNight = 2;
     static constexpr int kUnitClouds = 3;
     static constexpr int kUnitNormal = 4;
 
-    // Seed for deterministic asteroid belt generation across runs
+    // Deterministic seed for repeatable asteroid belt generation across runs.
     static constexpr unsigned int kAsteroidSeed = 20261208u;
 
+    /**
+     * Returns the perspective far-plane distance appropriate for the active scale mode.
+     */
     static float farPlane(ScaleMode mode) {
         return mode == ScaleMode::Friendly ? kFarPlaneFriendly : kFarPlaneLessCompressed;
     }
 
     /**
      * Resolves an asset-relative path (e.g. "shaders/blinn_phong.vert") against
-     * SOLAR_ASSET_DIR or a local "assets" directory so clean clones run reliably.
+     * SOLAR_ASSET_DIR or local "assets" directories so clean clones run from any CWD.
      */
     static std::string assetPath(const std::string& relativePath) {
         namespace fs = std::filesystem;

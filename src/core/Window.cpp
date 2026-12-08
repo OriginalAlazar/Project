@@ -6,9 +6,12 @@ namespace solar {
 namespace {
 
 #ifndef __APPLE__
+/**
+ * OpenGL KHR_debug message handler printing driver warnings and errors to stderr.
+ * Informational notifications are filtered out to keep console output clean.
+ */
 void APIENTRY glDebugOutput(GLenum source, GLenum type, GLuint id, GLenum severity,
                           GLsizei /*length*/, const GLchar* message, const void* /*userParam*/) {
-    // Ignore non-significant notification messages (e.g., buffer placement hints)
     if (severity == GL_DEBUG_SEVERITY_NOTIFICATION) {
         return;
     }
@@ -36,16 +39,17 @@ bool Window::init(int width, int height, const std::string& title) {
         return false;
     }
 
+    // Request OpenGL 3.3 Core profile across Windows, Linux, and macOS.
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
 #ifdef __APPLE__
-    // macOS requires forward compatibility for OpenGL 3.3+ core contexts
+    // macOS requires forward compatibility for OpenGL 3.3+ core contexts.
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
 #else
     glfwWindowHint(GLFW_OPENGL_DEBUG_CONTEXT, GLFW_TRUE);
 #endif
-    glfwWindowHint(GLFW_SAMPLES, 4);
+    glfwWindowHint(GLFW_SAMPLES, 4); // 4x MSAA on default framebuffer
 
     m_window = glfwCreateWindow(width, height, title.c_str(), nullptr, nullptr);
     if (!m_window) {
@@ -55,7 +59,7 @@ bool Window::init(int width, int height, const std::string& title) {
     }
 
     glfwMakeContextCurrent(m_window);
-    glfwSwapInterval(1);
+    glfwSwapInterval(1); // Enable vsync so frame pacing matches monitor refresh
 
     if (!gladLoadGLLoader(reinterpret_cast<GLADloadproc>(glfwGetProcAddress))) {
         std::cerr << "[Window] Failed to initialize GLAD\n";
@@ -68,6 +72,7 @@ bool Window::init(int width, int height, const std::string& title) {
     glfwGetFramebufferSize(m_window, &m_width, &m_height);
     glViewport(0, 0, m_width, m_height);
 
+    // Store `this` pointer in GLFW user data so static callbacks can update Window state.
     glfwSetWindowUserPointer(m_window, this);
     glfwSetFramebufferSizeCallback(m_window, framebufferSizeCallback);
     glfwSetCursorPosCallback(m_window, cursorPosCallback);
@@ -78,7 +83,7 @@ bool Window::init(int width, int height, const std::string& title) {
     setCursorCaptured(false);
 
 #ifndef __APPLE__
-    // KHR_debug is an extension on OpenGL 3.3 (core only from 4.3); register only if supported
+    // KHR_debug is an extension on OpenGL 3.3 (core only from 4.3); register only if supported.
     if (GLAD_GL_KHR_debug) {
         glEnable(GL_DEBUG_OUTPUT);
         glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
@@ -130,6 +135,7 @@ glm::vec2 Window::cursorPosition() const {
     if (!m_window) {
         return glm::vec2(0.0f);
     }
+    // Convert logical window coordinates to framebuffer pixel coordinates for HiDPI displays.
     int winW = 0;
     int winH = 0;
     glfwGetWindowSize(m_window, &winW, &winH);
@@ -170,6 +176,7 @@ InputState Window::consumeInput() {
     state.mouseDeltaY = m_mouseDeltaY;
     state.scrollDeltaY = m_scrollDeltaY;
 
+    // Clear accumulated deltas so each movement is applied exactly once.
     m_mouseDeltaX = 0.0f;
     m_mouseDeltaY = 0.0f;
     m_scrollDeltaY = 0.0f;
@@ -199,6 +206,7 @@ void Window::cursorPosCallback(GLFWwindow* window, double xpos, double ypos) {
         (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS && !self->m_dragBlocked) ||
         glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
     if (!self->m_cursorCaptured && !dragging) {
+        // Reset firstMouse when not dragging so starting a new drag never causes a camera jump.
         self->m_firstMouse = true;
         return;
     }
@@ -209,6 +217,7 @@ void Window::cursorPosCallback(GLFWwindow* window, double xpos, double ypos) {
         return;
     }
     self->m_mouseDeltaX += static_cast<float>(xpos - self->m_lastMouseX);
+    // Screen Y increases downward, whereas camera pitch increases upward.
     self->m_mouseDeltaY += static_cast<float>(self->m_lastMouseY - ypos);
     self->m_lastMouseX = xpos;
     self->m_lastMouseY = ypos;

@@ -78,6 +78,7 @@ bool Shader::load(const std::string& vertPath, const std::string& fragPath) {
     glAttachShader(program, frag);
     glLinkProgram(program);
 
+    // Individual shader objects are no longer needed once linked into the program.
     glDeleteShader(vert);
     glDeleteShader(frag);
 

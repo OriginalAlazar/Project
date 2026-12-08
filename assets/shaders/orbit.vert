@@ -1,4 +1,5 @@
 #version 330 core
+// Vertex shader for XZ circular orbital path rings (GL_LINE_LOOP).
 
 layout (location = 0) in vec3 aPos;
 

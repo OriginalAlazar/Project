@@ -12,6 +12,7 @@ namespace solar {
 
 namespace {
 
+// Unit cube centered at the origin; viewed from inside so translation-stripped views surround the camera.
 constexpr float kSkyboxVertices[] = {
     -1.0f,  1.0f, -1.0f,  -1.0f, -1.0f, -1.0f,   1.0f, -1.0f, -1.0f,
      1.0f, -1.0f, -1.0f,   1.0f,  1.0f, -1.0f,  -1.0f,  1.0f, -1.0f,
@@ -32,8 +33,11 @@ constexpr float kSkyboxVertices[] = {
      1.0f, -1.0f, -1.0f,  -1.0f, -1.0f,  1.0f,   1.0f, -1.0f,  1.0f
 };
 
+/**
+ * Maps normalized face coordinates (u, v in [-1, 1]) to a 3D unit direction vector
+ * matching the OpenGL cubemap face coordinate convention (+X, -X, +Y, -Y, +Z, -Z).
+ */
 glm::vec3 cubemapDirection(int face, float u, float v) {
-    // Standard OpenGL cubemap face orientations (+X, -X, +Y, -Y, +Z, -Z)
     switch (face) {
     case 0: return glm::normalize(glm::vec3( 1.0f,   -v,   -u));
     case 1: return glm::normalize(glm::vec3(-1.0f,   -v,    u));
@@ -90,6 +94,7 @@ bool Skybox::loadCubemap(const std::vector<std::string>& facePaths) {
         return false;
     }
 
+    // Cubemap faces follow top-left image origin convention; do not flip vertically.
     stbi_set_flip_vertically_on_load(0);
     if (m_cubemapTex != 0) {
         glDeleteTextures(1, &m_cubemapTex);
@@ -147,6 +152,7 @@ bool Skybox::loadEquirectangular(const std::string& path, int faceSize) {
     const float pi = glm::pi<float>();
     const float twoPi = glm::two_pi<float>();
 
+    // Resample spherical (theta, phi) equirectangular coordinates onto each of the 6 cube faces.
     for (int face = 0; face < 6; ++face) {
         for (int y = 0; y < faceSize; ++y) {
             const float v = 2.0f * (static_cast<float>(y) + 0.5f) / static_cast<float>(faceSize) - 1.0f;
@@ -233,6 +239,7 @@ void Skybox::draw(const glm::mat4& view, const glm::mat4& proj) const {
     GLint prevDepthFunc = GL_LESS;
     glGetIntegerv(GL_DEPTH_FUNC, &prevDepthFunc);
 
+    // Skybox outputs z/w = 1.0 (far plane), so GL_LEQUAL passes only where no opaque geometry wrote depth.
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_FALSE);
 
@@ -248,6 +255,7 @@ void Skybox::draw(const glm::mat4& view, const glm::mat4& proj) const {
     glBindVertexArray(0);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
 
+    // Restore depth testing state for subsequent transparent passes.
     glDepthMask(GL_TRUE);
     glDepthFunc(static_cast<GLenum>(prevDepthFunc));
 }

@@ -25,7 +25,8 @@ float Camera::maxFlyDistance() const {
 }
 
 void Camera::update(float dt, const InputState& input) {
-    // Clamp per-frame mouse spikes and combine with predictable arrow-key rotation
+    // Clamp per-frame mouse spikes so focus transitions never whip the view,
+    // and combine with predictable arrow-key rotation.
     const float clampedX = std::clamp(input.mouseDeltaX, -40.0f, 40.0f);
     const float clampedY = std::clamp(input.mouseDeltaY, -40.0f, 40.0f);
 
@@ -39,6 +40,7 @@ void Camera::update(float dt, const InputState& input) {
     if (input.lookDown)  pitchDelta -= keyTurnSpeed;
 
     m_yawDegrees += yawDelta;
+    // Clamp pitch away from +/-90 deg to prevent gimbal-lock flip in lookAt.
     m_pitchDegrees = std::clamp(m_pitchDegrees + pitchDelta, -85.0f, 85.0f);
     updateCameraVectors();
 
@@ -55,13 +57,14 @@ void Camera::update(float dt, const InputState& input) {
         if (input.up)       m_position += m_worldUp * speed;
         if (input.down)     m_position -= m_worldUp * speed;
 
-        // Keep Fly camera within scene bounds so the user never gets lost
+        // Keep Fly camera within scene bounds so the user never gets lost in empty space.
         const float maxDist = maxFlyDistance();
         const float distFromOrigin = glm::length(m_position);
         if (distFromOrigin > maxDist && distFromOrigin > 0.001f) {
             m_position = (m_position / distFromOrigin) * maxDist;
         }
 
+        // Scroll/+/- adjusts field-of-view zoom in Fly mode within [kMinFovDegrees, kMaxFovDegrees].
         if (zoomInput != 0.0f) {
             m_fovDegrees = std::clamp(
                 m_fovDegrees - zoomInput * 2.5f,
@@ -69,6 +72,7 @@ void Camera::update(float dt, const InputState& input) {
                 Config::kMaxFovDegrees);
         }
     } else {
+        // In Orbit mode, W/S also zoom in/out for convenient one-handed navigation.
         if (input.forward)  zoomInput += 2.0f * dt * 6.0f;
         if (input.backward) zoomInput -= 2.0f * dt * 6.0f;
 
@@ -84,6 +88,7 @@ void Camera::update(float dt, const InputState& input) {
             m_desiredOrbitDistance = std::clamp(m_desiredOrbitDistance, minZoom, maxZoom);
         }
 
+        // Exponential damping produces smooth transitions when focusing between bodies.
         const float t = 1.0f - std::exp(-8.0f * dt);
         m_orbitTarget = glm::mix(m_orbitTarget, m_desiredOrbitTarget, t);
         m_orbitDistance = glm::mix(m_orbitDistance, m_desiredOrbitDistance, t);
@@ -145,6 +150,7 @@ void Camera::updateCameraVectors() {
     const float yawRad = glm::radians(m_yawDegrees);
     const float pitchRad = glm::radians(m_pitchDegrees);
 
+    // Spherical-to-Cartesian conversion in right-handed (+Y up, -Z forward at yaw=-90) space.
     glm::vec3 front;
     front.x = std::cos(yawRad) * std::cos(pitchRad);
     front.y = std::sin(pitchRad);

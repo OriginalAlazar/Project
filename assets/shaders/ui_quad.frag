@@ -1,4 +1,5 @@
 #version 330 core
+// Solid/translucent 2D rectangle fragment shader for HUD panels and buttons.
 
 uniform vec4 uColor;
 

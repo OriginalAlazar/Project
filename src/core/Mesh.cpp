@@ -53,6 +53,7 @@ void Mesh::upload(const std::vector<Vertex>& vertices, const std::vector<unsigne
     glGenBuffers(1, &m_vbo);
     glGenBuffers(1, &m_ebo);
 
+    // Bind VAO first so VBO, EBO, and vertex attribute bindings are recorded into it.
     glBindVertexArray(m_vao);
 
     glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
@@ -67,19 +68,19 @@ void Mesh::upload(const std::vector<Vertex>& vertices, const std::vector<unsigne
                  indices.data(),
                  GL_STATIC_DRAW);
 
-    // Location 0: position
+    // Location 0: object-space position
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
                           reinterpret_cast<void*>(offsetof(Vertex, position)));
-    // Location 1: normal
+    // Location 1: unit surface normal
     glEnableVertexAttribArray(1);
     glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
                           reinterpret_cast<void*>(offsetof(Vertex, normal)));
-    // Location 2: uv
+    // Location 2: texture coordinates (u, v)
     glEnableVertexAttribArray(2);
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),
                           reinterpret_cast<void*>(offsetof(Vertex, uv)));
-    // Location 3: tangent (reserved)
+    // Location 3: surface tangent along +u (reserved for normal mapping)
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
                           reinterpret_cast<void*>(offsetof(Vertex, tangent)));

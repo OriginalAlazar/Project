@@ -8,28 +8,31 @@ namespace solar {
 
 /**
  * Data-only description of a celestial body (Section 5 contract).
- * Distances/radii are in friendly scene units; periods are in Earth days;
+ * Distances and radii are in friendly scene units; periods are in Earth days;
  * axialTilt is in radians.
  */
 struct PlanetData {
-    std::string name;
-    float radius = 1.0f;
-    float orbitRadius = 0.0f;
-    float orbitPeriod = 0.0f; // Earth days (0 = stationary)
-    float spinPeriod = 0.0f;  // Earth days (negative = retrograde spin)
-    float axialTilt = 0.0f;   // Radians
-    int parentIndex = -1;     // -1 = root (Sun), 0 = Sun, 3 = Earth, etc.
+    std::string name;         ///< Display label and fallback color key
+    float radius = 1.0f;      ///< Body radius in friendly scene units
+    float orbitRadius = 0.0f; ///< Circular XZ orbit radius around parent body
+    float orbitPeriod = 0.0f; ///< Orbital period in Earth days (negative = retrograde, 0 = static)
+    float spinPeriod = 0.0f;  ///< Axial rotation period in Earth days (negative = retrograde)
+    float axialTilt = 0.0f;   ///< Obliquity around +Z in radians
+    int parentIndex = -1;     ///< Index of parent in body list (-1 = root, 0 = Sun, 3 = Earth, ...)
 
-    std::string diffusePath;
-    std::string specularPath;
-    std::string nightPath;
-    std::string cloudsPath;
-    std::string normalPath;
+    std::string diffusePath;  ///< Asset-relative path to sRGB albedo map
+    std::string specularPath; ///< Asset-relative path to linear specular mask
+    std::string nightPath;    ///< Asset-relative path to sRGB night-side city lights map
+    std::string cloudsPath;   ///< Asset-relative path to linear alpha cloud map
+    std::string normalPath;   ///< Asset-relative path to linear tangent-space normal map (reserved)
 };
 
+/**
+ * Computed world-space placement and final object-to-world model matrix for one body.
+ */
 struct BodyTransform {
-    glm::vec3 worldPosition{0.0f};
-    glm::mat4 modelMatrix{1.0f};
+    glm::vec3 worldPosition{0.0f}; ///< World-space center inherited by child orbits
+    glm::mat4 modelMatrix{1.0f};   ///< Full T * R_tilt * R_spin * S transform for this body's mesh
 };
 
 /**
@@ -47,7 +50,9 @@ std::vector<BodyTransform> computeHierarchyTransforms(
     float distanceScale = 1.0f);
 
 /**
- * Returns the default Solar System table (Sun, 8 planets, Moon).
+ * Returns the ordered 17-body Solar System table:
+ * 0: Sun, 1..8: Mercury..Neptune, 9..16: major moons (Moon, Phobos, Io, Europa,
+ * Ganymede, Titan, Titania, Triton).
  */
 std::vector<PlanetData> defaultSolarSystemData();
 

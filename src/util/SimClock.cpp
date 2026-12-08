@@ -4,6 +4,7 @@
 namespace solar {
 
 void SimClock::update(double realDeltaSeconds) {
+    // Ignore paused state and negative/zero frame deltas to keep time monotonic per direction.
     if (m_paused || realDeltaSeconds <= 0.0) {
         return;
     }

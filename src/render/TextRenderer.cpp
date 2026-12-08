@@ -10,6 +10,7 @@ namespace solar {
 
 namespace {
 
+// Unit [0, 1] 2D quad scaled and translated in ui_quad.vert via uRect (x, y, w, h).
 constexpr float kUnitQuad[] = {
     0.0f, 0.0f,
     0.0f, 1.0f,
@@ -20,6 +21,7 @@ constexpr float kUnitQuad[] = {
     1.0f, 0.0f
 };
 
+// Monospace horizontal step ratio tuned for Consolas glyphs inside a 32x32 atlas cell.
 constexpr float kAdvanceRatio = 0.52f;
 
 } // namespace
@@ -74,6 +76,7 @@ bool TextRenderer::init(const std::string& atlasPath) {
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
     glBindVertexArray(0);
 
+    // Pre-allocate a dynamic VBO large enough for 256 characters (6 verts * 4 floats each).
     glGenVertexArrays(1, &m_textVao);
     glGenBuffers(1, &m_textVbo);
     glBindVertexArray(m_textVao);
@@ -96,6 +99,7 @@ void TextRenderer::drawRect(float x, float y, float width, float height,
         return;
     }
 
+    // Orthographic projection with top-left origin (0, 0) matching screen pixel coordinates.
     const glm::mat4 proj = glm::ortho(
         0.0f, static_cast<float>(screenWidth),
         static_cast<float>(screenHeight), 0.0f);
@@ -131,7 +135,7 @@ void TextRenderer::drawText(const std::string& text, float x, float y, float pix
             const int row = ch / 16;
             const float u0 = static_cast<float>(col) * cellStep;
             const float u1 = u0 + cellStep;
-            // Texture::load flips vertically on load, so row 0 is at v = 1.0
+            // Texture::load flips vertically on load, so image row 0 sits at OpenGL v = 1.0.
             const float vTop = 1.0f - static_cast<float>(row) * cellStep;
             const float vBot = 1.0f - static_cast<float>(row + 1) * cellStep;
 

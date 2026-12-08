@@ -7,6 +7,7 @@ namespace solar {
 
 namespace {
 
+/** Returns true if 2D point `p` lies inside the axis-aligned rectangle (x, y, w, h). */
 bool pointInRect(const glm::vec2& p, float x, float y, float w, float h) {
     return p.x >= x && p.x <= (x + w) && p.y >= y && p.y <= (y + h);
 }
@@ -28,18 +29,18 @@ std::vector<HudButton> Hud::buildButtons(const HudState& state) const {
     const float y0 = kMargin;
     const float innerW = kPanelWidth - 20.0f;
 
-    // Header collapse toggle button
+    // Header collapse toggle button ('-' when expanded, '+' when collapsed).
     buttons.push_back({kMargin + kPanelWidth - 34.0f, y0 + 5.0f, 24.0f, 22.0f,
                        m_collapsed ? "+" : "-", HudAction::ToggleCollapse, false});
     if (m_collapsed) {
         return buttons;
     }
 
-    // Focus cycling buttons (< and >) on the Focus line
+    // Focus cycling buttons (< and >) aligned on the Focus readout line.
     buttons.push_back({x0 + innerW - 56.0f, y0 + 40.0f, 26.0f, 22.0f, "<", HudAction::PrevBody, false});
     buttons.push_back({x0 + innerW - 26.0f, y0 + 40.0f, 26.0f, 22.0f, ">", HudAction::NextBody, false});
 
-    // Time control row (4 buttons)
+    // Time control row (4 equal-width buttons).
     const float timeY = y0 + 114.0f;
     const float gap = 6.0f;
     const float btnW4 = (innerW - gap * 3.0f) * 0.25f;
@@ -52,7 +53,7 @@ std::vector<HudButton> Hud::buildButtons(const HudState& state) const {
     buttons.push_back({x0 + 3.0f * (btnW4 + gap), timeY, btnW4, 26.0f,
                        "Rev", HudAction::Reverse, state.reversed});
 
-    // View & mode toggles (3 rows x 2 columns)
+    // View & mode toggles (3 rows x 2 columns).
     const float btnW2 = (innerW - gap) * 0.5f;
     const float row1Y = y0 + 150.0f;
     const float row2Y = y0 + 182.0f;
@@ -115,7 +116,7 @@ void Hud::drawLabels(const SolarSystem& system, const Camera& camera, const HudS
         const glm::vec3 worldPos = transforms[i].worldPosition;
         const float distToCam = glm::length(worldPos - camPos);
 
-        // Hide minor moon labels when zoomed far out unless the moon or its parent is focused
+        // Hide minor moon labels when zoomed far out unless the moon or its parent is focused.
         const bool isMoon = body.parentIndex > 0;
         if (isMoon && distToCam > 22.0f &&
             state.focusedIndex != i &&
@@ -123,8 +124,10 @@ void Hud::drawLabels(const SolarSystem& system, const Camera& camera, const HudS
             continue;
         }
 
+        // Project a point slightly above the body's North pole into OpenGL window coordinates.
         const glm::vec3 anchor = worldPos + glm::vec3(0.0f, body.radius * sizeScale * 1.35f + 0.15f, 0.0f);
         const glm::vec3 projected = glm::project(anchor, view, proj, viewport);
+        // Reject labels behind the camera (z < 0) or beyond the far clip plane (z > 1).
         if (projected.z < 0.0f || projected.z > 1.0f) {
             continue;
         }
@@ -132,6 +135,7 @@ void Hud::drawLabels(const SolarSystem& system, const Camera& camera, const HudS
         const float textH = isMoon ? 14.0f : 16.0f;
         const float textW = m_text.measureTextWidth(body.name, textH);
         const float sx = projected.x - textW * 0.5f;
+        // Convert glm::project's bottom-left Y origin to TextRenderer's top-left Y origin.
         const float sy = static_cast<float>(screenHeight) - projected.y - textH;
 
         if (sx + textW < 0.0f || sx > static_cast<float>(screenWidth) ||
@@ -156,24 +160,25 @@ void Hud::draw(const SolarSystem& system, const Camera& camera, const HudState& 
         return;
     }
 
+    // Snapshot 3D pipeline state so the 2D HUD pass leaves OpenGL state clean.
     const GLboolean depthWasEnabled = glIsEnabled(GL_DEPTH_TEST);
     const GLboolean cullWasEnabled = glIsEnabled(GL_CULL_FACE);
     const GLboolean blendWasEnabled = glIsEnabled(GL_BLEND);
 
     GLint prevPolyMode[2] = {GL_FILL, GL_FILL};
     glGetIntegerv(GL_POLYGON_MODE, prevPolyMode);
-    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+    glPolygonMode(GL_FRONT_AND_BACK, GL_FILL); // Always draw UI quads solid even in wireframe mode.
 
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-    // Draw 3D planet labels first so the corner panel renders cleanly on top
+    // Draw 3D planet labels first so the corner panel renders cleanly on top.
     drawLabels(system, camera, state, screenWidth, screenHeight);
 
     const float panelH = m_collapsed ? kHeaderHeight : kPanelHeight;
-    // Panel backdrop + subtle border
+    // Draw panel border, semi-transparent backdrop, and header bar.
     m_text.drawRect(kMargin - 1.0f, kMargin - 1.0f, kPanelWidth + 2.0f, panelH + 2.0f,
                     glm::vec4(0.28f, 0.42f, 0.65f, 0.45f), screenWidth, screenHeight);
     m_text.drawRect(kMargin, kMargin, kPanelWidth, panelH,
@@ -215,7 +220,7 @@ void Hud::draw(const SolarSystem& system, const Camera& camera, const HudState& 
                         glm::vec3(0.62f, 0.70f, 0.82f), screenWidth, screenHeight);
     }
 
-    // Draw interactive buttons with hover + active states
+    // Render interactive buttons with hover and active-state highlighting.
     for (const auto& btn : buttons) {
         const bool hovered = pointInRect(cursor, btn.x, btn.y, btn.w, btn.h);
         glm::vec4 bg(0.14f, 0.20f, 0.30f, 0.90f);
