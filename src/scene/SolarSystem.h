@@ -17,6 +17,10 @@ public:
     void update(double elapsedDays);
     void setScaleMode(ScaleMode mode);
     ScaleMode scaleMode() const { return m_scaleMode; }
+    void toggleScaleMode();
+
+    float sizeScale() const;
+    float distanceScale() const;
 
     const std::vector<PlanetData>& bodies() const { return m_bodies; }
     const std::vector<BodyTransform>& transforms() const { return m_transforms; }

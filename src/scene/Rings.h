@@ -1,6 +1,10 @@
 #pragma once
 
+#include "core/Mesh.h"
+#include "core/Shader.h"
+#include "core/Texture.h"
 #include <glm/glm.hpp>
+#include <string>
 
 namespace solar {
 
@@ -13,8 +17,16 @@ public:
     Rings() = default;
     ~Rings() = default;
 
-    void init(float innerRadius, float outerRadius, int segments = 96);
-    void draw(const glm::mat4& model, const glm::mat4& view, const glm::mat4& proj) const;
+    bool init(float innerRadius, float outerRadius, const std::string& texturePath, int segments = 128);
+    void draw(const glm::mat4& model, const glm::mat4& view, const glm::mat4& proj,
+              const glm::vec3& lightPos, const glm::vec3& lightColor) const;
+    bool isReady() const { return m_ready; }
+
+private:
+    Mesh m_mesh;
+    Shader m_shader;
+    Texture m_texture;
+    bool m_ready = false;
 };
 
 } // namespace solar

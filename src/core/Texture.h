@@ -21,6 +21,7 @@ public:
 
     bool load(const std::string& path, bool srgb);
     void createSolidRGBA(unsigned char r, unsigned char g, unsigned char b, unsigned char a, bool srgb = false);
+    void setClampToEdge();
     void bind(GLuint unit) const;
 
     GLuint id() const { return m_textureId; }

@@ -1,17 +1,12 @@
-#include "core/Mesh.h"
-#include "core/Shader.h"
-#include "core/Texture.h"
 #include "core/Window.h"
+#include "render/Hud.h"
 #include "render/Renderer.h"
 #include "scene/Camera.h"
 #include "scene/SolarSystem.h"
 #include "util/Config.h"
 #include "util/SimClock.h"
-#include "util/SphereGenerator.h"
 
 #include <GLFW/glfw3.h>
-#include <glm/glm.hpp>
-#include <glm/gtc/matrix_inverse.hpp>
 #include <iostream>
 
 int main() {
@@ -26,131 +21,169 @@ int main() {
     glEnable(GL_CULL_FACE);
     glCullFace(GL_BACK);
     glEnable(GL_MULTISAMPLE);
+    glEnable(GL_TEXTURE_CUBE_MAP_SEAMLESS);
 
-    Shader litShader;
-    Shader emissiveShader;
-    if (!litShader.load(Config::assetPath("shaders/blinn_phong.vert"),
-                        Config::assetPath("shaders/blinn_phong.frag")) ||
-        !emissiveShader.load(Config::assetPath("shaders/emissive.vert"),
-                             Config::assetPath("shaders/emissive.frag"))) {
-        std::cerr << "[Main] Failed to load starter shaders.\n";
+    Camera camera;
+    SolarSystem solarSystem;
+    SimClock clock(8.0);
+    Renderer renderer;
+    if (!renderer.init(solarSystem)) {
+        std::cerr << "[Main] Renderer initialization failed.\n";
         return 1;
     }
 
-    const SphereData sphereData = SphereGenerator::generate(48, 64);
-    Mesh sphereMesh;
-    sphereMesh.upload(sphereData.vertices, sphereData.indices);
+    Hud hud;
+    if (!hud.init()) {
+        std::cerr << "[Main] HUD font initialization failed (continuing without HUD).\n";
+    }
 
-    // Starter fallback textures so a clean clone renders immediately before 2K maps are added
-    Texture sunTex;
-    sunTex.createSolidRGBA(255, 210, 110, 255, true);
-
-    Texture planetFallbackTex;
-    planetFallbackTex.createSolidRGBA(90, 145, 220, 255, true);
-
-    Texture moonFallbackTex;
-    moonFallbackTex.createSolidRGBA(180, 180, 185, 255, true);
-
-    Texture defaultSpecTex;
-    defaultSpecTex.createSolidRGBA(120, 120, 120, 255, false);
-
-    // Try loading Earth/Sun/Moon textures if already present in assets/textures/
-    Texture earthTex;
-    const bool hasEarthTex = earthTex.load(Config::assetPath("textures/earth_day.jpg"), true);
-
-    Camera camera(glm::vec3(0.0f, 14.0f, 36.0f));
-    SolarSystem solarSystem;
-    SimClock clock(15.0);
-    Renderer renderer;
+    size_t focusedIndex = 0; // Start orbiting the Sun (0) so the system stays centered
+    bool showLabels = true;
 
     double lastTime = glfwGetTime();
+    double fpsTimer = 0.0;
+    int fpsFrames = 0;
+    int currentFps = 60;
+
+    auto keyTriggered = [](GLFWwindow* win, int key, bool& prev) {
+        const bool down = glfwGetKey(win, key) == GLFW_PRESS;
+        const bool triggered = down && !prev;
+        prev = down;
+        return triggered;
+    };
+
+    auto focusBody = [&](size_t index) {
+        const auto& bodies = solarSystem.bodies();
+        const auto& transforms = solarSystem.transforms();
+        if (index >= bodies.size()) {
+            return;
+        }
+        focusedIndex = index;
+        if (focusedIndex == 0) {
+            camera.resetOverview();
+        } else {
+            camera.focusOn(transforms[focusedIndex].worldPosition,
+                           bodies[focusedIndex].radius * solarSystem.sizeScale());
+        }
+    };
+
+    auto toggleScale = [&]() {
+        solarSystem.toggleScaleMode();
+        camera.setScaleMode(solarSystem.scaleMode());
+        solarSystem.update(clock.elapsedDays());
+        if (camera.mode() == CameraMode::Orbit) {
+            focusBody(focusedIndex);
+        }
+    };
+
     bool prevSpace = false;
     bool prevR = false;
     bool prevF1 = false;
+    bool prevC = false;
+    bool prevM = false;
+    bool prevO = false;
+    bool prevL = false;
+    bool prevH = false;
+    bool prevHome = false;
     bool prevLBracket = false;
     bool prevRBracket = false;
+    bool prevDigit[10] = {};
 
     while (!window.shouldClose()) {
         const double now = glfwGetTime();
         const float dt = static_cast<float>(now - lastTime);
         lastTime = now;
 
+        fpsTimer += static_cast<double>(dt);
+        ++fpsFrames;
+        if (fpsTimer >= 0.5) {
+            currentFps = static_cast<int>(static_cast<double>(fpsFrames) / fpsTimer + 0.5);
+            fpsTimer = 0.0;
+            fpsFrames = 0;
+        }
+
         window.pollEvents();
         GLFWwindow* rawWindow = window.handle();
 
-        // Simple one-shot key edge checks for starter controls
-        const bool spaceNow = glfwGetKey(rawWindow, GLFW_KEY_SPACE) == GLFW_PRESS;
-        if (spaceNow && !prevSpace) clock.togglePause();
-        prevSpace = spaceNow;
+        if (keyTriggered(rawWindow, GLFW_KEY_SPACE, prevSpace)) clock.togglePause();
+        if (keyTriggered(rawWindow, GLFW_KEY_R, prevR)) clock.reverse();
+        if (keyTriggered(rawWindow, GLFW_KEY_F1, prevF1)) renderer.setWireframe(!renderer.isWireframe());
+        if (keyTriggered(rawWindow, GLFW_KEY_O, prevO)) renderer.setShowOrbits(!renderer.showOrbits());
+        if (keyTriggered(rawWindow, GLFW_KEY_L, prevL)) showLabels = !showLabels;
+        if (keyTriggered(rawWindow, GLFW_KEY_H, prevH)) hud.toggleCollapsed();
+        if (keyTriggered(rawWindow, GLFW_KEY_LEFT_BRACKET, prevLBracket)) clock.slowDown();
+        if (keyTriggered(rawWindow, GLFW_KEY_RIGHT_BRACKET, prevRBracket)) clock.speedUp();
+        if (keyTriggered(rawWindow, GLFW_KEY_C, prevC)) camera.toggleMode();
+        if (keyTriggered(rawWindow, GLFW_KEY_M, prevM)) toggleScale();
+        if (keyTriggered(rawWindow, GLFW_KEY_HOME, prevHome)) focusBody(0);
 
-        const bool rNow = glfwGetKey(rawWindow, GLFW_KEY_R) == GLFW_PRESS;
-        if (rNow && !prevR) clock.reverse();
-        prevR = rNow;
+        const glm::vec2 cursor = window.cursorPosition();
+        const bool overPanel = !window.isCursorCaptured() && hud.isPointOverPanel(cursor);
+        window.setDragBlocked(overPanel);
+        const bool leftClicked = window.consumeLeftClick();
 
-        const bool f1Now = glfwGetKey(rawWindow, GLFW_KEY_F1) == GLFW_PRESS;
-        if (f1Now && !prevF1) renderer.setWireframe(!renderer.isWireframe());
-        prevF1 = f1Now;
+        switch (hud.handleMouse(cursor, leftClicked)) {
+        case HudAction::ToggleCollapse:   hud.toggleCollapsed(); break;
+        case HudAction::TogglePause:      clock.togglePause(); break;
+        case HudAction::SlowDown:         clock.slowDown(); break;
+        case HudAction::SpeedUp:          clock.speedUp(); break;
+        case HudAction::Reverse:          clock.reverse(); break;
+        case HudAction::PrevBody: {
+            const size_t n = solarSystem.bodies().size();
+            focusBody((focusedIndex + n - 1) % n);
+            break;
+        }
+        case HudAction::NextBody: {
+            const size_t n = solarSystem.bodies().size();
+            focusBody((focusedIndex + 1) % n);
+            break;
+        }
+        case HudAction::ToggleOrbits:     renderer.setShowOrbits(!renderer.showOrbits()); break;
+        case HudAction::ToggleScale:      toggleScale(); break;
+        case HudAction::ToggleLabels:     showLabels = !showLabels; break;
+        case HudAction::ToggleCameraMode: camera.toggleMode(); break;
+        case HudAction::ToggleWireframe:  renderer.setWireframe(!renderer.isWireframe()); break;
+        case HudAction::ResetView:        focusBody(0); break;
+        case HudAction::None:             break;
+        }
 
-        const bool lbNow = glfwGetKey(rawWindow, GLFW_KEY_LEFT_BRACKET) == GLFW_PRESS;
-        if (lbNow && !prevLBracket) clock.slowDown();
-        prevLBracket = lbNow;
-
-        const bool rbNow = glfwGetKey(rawWindow, GLFW_KEY_RIGHT_BRACKET) == GLFW_PRESS;
-        if (rbNow && !prevRBracket) clock.speedUp();
-        prevRBracket = rbNow;
-
-        const InputState input = window.consumeInput();
-        camera.update(dt, input);
         clock.update(dt);
         solarSystem.update(clock.elapsedDays());
-
-        glClearColor(0.01f, 0.012f, 0.025f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        const glm::mat4 view = camera.view();
-        const glm::mat4 proj = camera.projection(window.aspectRatio());
-        const glm::vec3 lightPos(0.0f, 0.0f, 0.0f);
-        const glm::vec3 lightColor(1.0f, 0.96f, 0.9f);
 
         const auto& bodies = solarSystem.bodies();
         const auto& transforms = solarSystem.transforms();
 
-        for (size_t i = 0; i < bodies.size(); ++i) {
-            const glm::mat4& model = transforms[i].modelMatrix;
-
-            if (i == 0) {
-                emissiveShader.use();
-                emissiveShader.setMat4("uModel", model);
-                emissiveShader.setMat4("uView", view);
-                emissiveShader.setMat4("uProj", proj);
-                emissiveShader.setVec3("uLightColor", lightColor);
-                emissiveShader.setInt("uDiffuseMap", Config::kUnitDiffuse);
-                sunTex.bind(static_cast<GLuint>(Config::kUnitDiffuse));
-            } else {
-                litShader.use();
-                litShader.setMat4("uModel", model);
-                litShader.setMat4("uView", view);
-                litShader.setMat4("uProj", proj);
-                litShader.setMat3("uNormalMatrix", glm::inverseTranspose(glm::mat3(model)));
-                litShader.setVec3("uLightPos", lightPos);
-                litShader.setVec3("uLightColor", lightColor);
-                litShader.setVec3("uViewPos", camera.position());
-                litShader.setInt("uDiffuseMap", Config::kUnitDiffuse);
-                litShader.setInt("uSpecularMap", Config::kUnitSpecular);
-
-                if (bodies[i].name == "Earth" && hasEarthTex) {
-                    earthTex.bind(static_cast<GLuint>(Config::kUnitDiffuse));
-                } else if (bodies[i].name == "Moon") {
-                    moonFallbackTex.bind(static_cast<GLuint>(Config::kUnitDiffuse));
-                } else {
-                    planetFallbackTex.bind(static_cast<GLuint>(Config::kUnitDiffuse));
-                }
-                defaultSpecTex.bind(static_cast<GLuint>(Config::kUnitSpecular));
+        for (int d = 0; d <= 9; ++d) {
+            if (keyTriggered(rawWindow, GLFW_KEY_0 + d, prevDigit[d]) &&
+                static_cast<size_t>(d) < bodies.size()) {
+                focusBody(static_cast<size_t>(d));
             }
-
-            sphereMesh.draw();
         }
 
+        if (camera.mode() == CameraMode::Orbit && focusedIndex < transforms.size()) {
+            camera.setOrbitTarget(transforms[focusedIndex].worldPosition);
+        }
+
+        const InputState input = window.consumeInput();
+        camera.update(dt, input);
+
+        renderer.render(solarSystem, camera, window.aspectRatio(), clock.elapsedDays());
+
+        HudState hudState;
+        hudState.focusedIndex = focusedIndex;
+        hudState.focusedName = focusedIndex < bodies.size() ? bodies[focusedIndex].name : "";
+        hudState.elapsedDays = clock.elapsedDays();
+        hudState.daysPerSecond = clock.daysPerSecond();
+        hudState.paused = clock.isPaused();
+        hudState.reversed = clock.isReversed();
+        hudState.cameraMode = camera.mode();
+        hudState.scaleMode = solarSystem.scaleMode();
+        hudState.showOrbits = renderer.showOrbits();
+        hudState.showLabels = showLabels;
+        hudState.wireframe = renderer.isWireframe();
+        hudState.fps = currentFps;
+
+        hud.draw(solarSystem, camera, hudState, cursor, window.width(), window.height());
         window.swapBuffers();
     }
 

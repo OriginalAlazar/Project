@@ -92,6 +92,16 @@ void Texture::createSolidRGBA(unsigned char r, unsigned char g, unsigned char b,
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
+void Texture::setClampToEdge() {
+    if (m_textureId == 0) {
+        return;
+    }
+    glBindTexture(GL_TEXTURE_2D, m_textureId);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+}
+
 void Texture::bind(GLuint unit) const {
     glActiveTexture(GL_TEXTURE0 + unit);
     glBindTexture(GL_TEXTURE_2D, m_textureId);

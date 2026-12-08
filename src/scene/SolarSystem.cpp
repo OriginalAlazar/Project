@@ -8,13 +8,25 @@ SolarSystem::SolarSystem()
 }
 
 void SolarSystem::update(double elapsedDays) {
-    const float sizeScale = (m_scaleMode == ScaleMode::Friendly) ? 1.0f : 0.7f;
-    const float distScale = (m_scaleMode == ScaleMode::Friendly) ? 1.0f : 2.5f;
-    m_transforms = computeHierarchyTransforms(m_bodies, elapsedDays, sizeScale, distScale);
+    m_transforms = computeHierarchyTransforms(m_bodies, elapsedDays, sizeScale(), distanceScale());
 }
 
 void SolarSystem::setScaleMode(ScaleMode mode) {
     m_scaleMode = mode;
+}
+
+void SolarSystem::toggleScaleMode() {
+    m_scaleMode = (m_scaleMode == ScaleMode::Friendly)
+        ? ScaleMode::LessCompressed
+        : ScaleMode::Friendly;
+}
+
+float SolarSystem::sizeScale() const {
+    return (m_scaleMode == ScaleMode::Friendly) ? 1.0f : 0.7f;
+}
+
+float SolarSystem::distanceScale() const {
+    return (m_scaleMode == ScaleMode::Friendly) ? 1.0f : 2.5f;
 }
 
 } // namespace solar

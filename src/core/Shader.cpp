@@ -126,6 +126,13 @@ void Shader::setVec3(const std::string& name, const glm::vec3& value) const {
     }
 }
 
+void Shader::setVec4(const std::string& name, const glm::vec4& value) const {
+    const GLint loc = glGetUniformLocation(m_programId, name.c_str());
+    if (loc != -1) {
+        glUniform4fv(loc, 1, glm::value_ptr(value));
+    }
+}
+
 void Shader::setFloat(const std::string& name, float value) const {
     const GLint loc = glGetUniformLocation(m_programId, name.c_str());
     if (loc != -1) {

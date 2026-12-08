@@ -54,7 +54,12 @@ add_executable(solar_system
     src/core/Texture.cpp
     src/scene/Camera.cpp
     src/scene/SolarSystem.cpp
+    src/scene/Skybox.cpp
+    src/scene/Rings.cpp
+    src/scene/AsteroidBelt.cpp
     src/render/Renderer.cpp
+    src/render/TextRenderer.cpp
+    src/render/Hud.cpp
 )
 target_include_directories(solar_system PRIVATE
     src

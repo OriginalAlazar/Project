@@ -23,9 +23,19 @@ struct Config {
     // Camera frustum (looks down -Z in right-handed view space, +Y up).
     // Near plane is kept >= 0.2 to preserve 24-bit depth precision at large distances.
     static constexpr float kFovRadians = 0.78539816339f; // 45 degrees
+    static constexpr float kMinFovDegrees = 18.0f;
+    static constexpr float kMaxFovDegrees = 75.0f;
     static constexpr float kNearPlane = 0.2f;
     static constexpr float kFarPlaneFriendly = 2000.0f;
     static constexpr float kFarPlaneLessCompressed = 10000.0f;
+
+    // Zoom / distance bounds so the user cannot clip inside bodies or get lost
+    static constexpr float kDefaultOverviewDistance = 62.0f;
+    static constexpr float kMinOrbitZoom = 2.0f;
+    static constexpr float kMaxOrbitZoomFriendly = 220.0f;
+    static constexpr float kMaxOrbitZoomLessCompressed = 520.0f;
+    static constexpr float kMaxFlyDistanceFriendly = 240.0f;
+    static constexpr float kMaxFlyDistanceLessCompressed = 560.0f;
 
     // Fixed texture unit assignments (shared contract with all shaders)
     static constexpr int kUnitDiffuse = 0;

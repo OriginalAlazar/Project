@@ -86,12 +86,28 @@ void testHierarchyIsolation() {
                "Moon does not inherit Earth's radius scale");
 }
 
+void testDefaultSolarSystemData() {
+    const auto bodies = solar::defaultSolarSystemData();
+    expectTrue(bodies.size() == 17, "Default solar system has Sun, 8 planets, and 8 major moons");
+    for (size_t i = 0; i < bodies.size(); ++i) {
+        const auto& b = bodies[i];
+        if (b.parentIndex >= 0) {
+            expectTrue(static_cast<size_t>(b.parentIndex) < i,
+                       "Parent index precedes child body");
+            const auto& parent = bodies[static_cast<size_t>(b.parentIndex)];
+            expectTrue(b.orbitRadius > parent.radius + b.radius,
+                       "Child orbit clears parent surface");
+        }
+    }
+}
+
 } // namespace
 
 int main() {
     testSphereGenerator();
     testSimClock();
     testHierarchyIsolation();
+    testDefaultSolarSystemData();
 
     if (gFailures == 0) {
         std::cout << "All unit tests passed.\n";

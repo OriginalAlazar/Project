@@ -36,10 +36,18 @@ On Windows (Visual Studio multi-config generator):
 ctest --test-dir build --output-on-failure -C Release
 ```
 
-## Controls (Planned / Starter)
+## Controls
 
-- **W / A / S / D** + **Mouse**: Fly camera movement and look
-- **Shift**: Move faster
+- **Arrow Keys** (or **Left/Right Mouse Drag**): Orbit / look smoothly around the focused body
+- **Scroll Wheel** or **`+` / `-`** (also **W / S** in Orbit mode): Zoom in and out (clamped to min/max bounds)
+- **0 / Home**: Reset camera to the Sun overview
+- **1 – 9**: Focus and orbit a specific body (`1` Mercury, `2` Venus, `3` Earth, `4` Mars, `5` Jupiter, `6` Saturn, `7` Uranus, `8` Neptune, `9` Earth's Moon)
+- **C**: Toggle between Orbit mode (default) and bounded Fly mode (`W/A/S/D` + `Q/E`, `Shift` boost)
+- **M**: Toggle scale mode (`Friendly` ↔ `LessCompressed`)
+- **O**: Toggle orbit lines on/off
+- **L**: Toggle 3D planet labels on/off
+- **H**: Collapse / expand the corner control panel
+- **Tab**: Toggle optional cursor capture for Fly mode
 - **Space**: Pause / resume simulation clock
 - **[ / ]**: Slow down / speed up simulation time
 - **R**: Reverse time direction

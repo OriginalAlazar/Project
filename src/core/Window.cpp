@@ -71,10 +71,11 @@ bool Window::init(int width, int height, const std::string& title) {
     glfwSetWindowUserPointer(m_window, this);
     glfwSetFramebufferSizeCallback(m_window, framebufferSizeCallback);
     glfwSetCursorPosCallback(m_window, cursorPosCallback);
+    glfwSetMouseButtonCallback(m_window, mouseButtonCallback);
     glfwSetScrollCallback(m_window, scrollCallback);
     glfwSetKeyCallback(m_window, keyCallback);
 
-    setCursorCaptured(true);
+    setCursorCaptured(false);
 
 #ifndef __APPLE__
     // KHR_debug is an extension on OpenGL 3.3 (core only from 4.3); register only if supported
@@ -125,6 +126,24 @@ void Window::setCursorCaptured(bool captured) {
     }
 }
 
+glm::vec2 Window::cursorPosition() const {
+    if (!m_window) {
+        return glm::vec2(0.0f);
+    }
+    int winW = 0;
+    int winH = 0;
+    glfwGetWindowSize(m_window, &winW, &winH);
+    const float sx = (winW > 0) ? (static_cast<float>(m_width) / static_cast<float>(winW)) : 1.0f;
+    const float sy = (winH > 0) ? (static_cast<float>(m_height) / static_cast<float>(winH)) : 1.0f;
+    return glm::vec2(static_cast<float>(m_cursorX) * sx, static_cast<float>(m_cursorY) * sy);
+}
+
+bool Window::consumeLeftClick() {
+    const bool clicked = m_leftClickPending;
+    m_leftClickPending = false;
+    return clicked;
+}
+
 InputState Window::consumeInput() {
     InputState state;
     if (!m_window) {
@@ -137,12 +156,18 @@ InputState Window::consumeInput() {
     state.right = glfwGetKey(m_window, GLFW_KEY_D) == GLFW_PRESS;
     state.up = glfwGetKey(m_window, GLFW_KEY_E) == GLFW_PRESS;
     state.down = glfwGetKey(m_window, GLFW_KEY_Q) == GLFW_PRESS;
+    state.lookLeft = glfwGetKey(m_window, GLFW_KEY_LEFT) == GLFW_PRESS;
+    state.lookRight = glfwGetKey(m_window, GLFW_KEY_RIGHT) == GLFW_PRESS;
+    state.lookUp = glfwGetKey(m_window, GLFW_KEY_UP) == GLFW_PRESS;
+    state.lookDown = glfwGetKey(m_window, GLFW_KEY_DOWN) == GLFW_PRESS;
+    state.zoomIn = glfwGetKey(m_window, GLFW_KEY_EQUAL) == GLFW_PRESS ||
+                   glfwGetKey(m_window, GLFW_KEY_KP_ADD) == GLFW_PRESS;
+    state.zoomOut = glfwGetKey(m_window, GLFW_KEY_MINUS) == GLFW_PRESS ||
+                    glfwGetKey(m_window, GLFW_KEY_KP_SUBTRACT) == GLFW_PRESS;
     state.boost = glfwGetKey(m_window, GLFW_KEY_LEFT_SHIFT) == GLFW_PRESS;
 
-    if (m_cursorCaptured) {
-        state.mouseDeltaX = m_mouseDeltaX;
-        state.mouseDeltaY = m_mouseDeltaY;
-    }
+    state.mouseDeltaX = m_mouseDeltaX;
+    state.mouseDeltaY = m_mouseDeltaY;
     state.scrollDeltaY = m_scrollDeltaY;
 
     m_mouseDeltaX = 0.0f;
@@ -164,7 +189,17 @@ void Window::framebufferSizeCallback(GLFWwindow* window, int width, int height) 
 
 void Window::cursorPosCallback(GLFWwindow* window, double xpos, double ypos) {
     auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
-    if (!self || !self->m_cursorCaptured) {
+    if (!self) {
+        return;
+    }
+    self->m_cursorX = xpos;
+    self->m_cursorY = ypos;
+
+    const bool dragging =
+        (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS && !self->m_dragBlocked) ||
+        glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_RIGHT) == GLFW_PRESS;
+    if (!self->m_cursorCaptured && !dragging) {
+        self->m_firstMouse = true;
         return;
     }
     if (self->m_firstMouse) {
@@ -177,6 +212,16 @@ void Window::cursorPosCallback(GLFWwindow* window, double xpos, double ypos) {
     self->m_mouseDeltaY += static_cast<float>(self->m_lastMouseY - ypos);
     self->m_lastMouseX = xpos;
     self->m_lastMouseY = ypos;
+}
+
+void Window::mouseButtonCallback(GLFWwindow* window, int button, int action, int /*mods*/) {
+    auto* self = static_cast<Window*>(glfwGetWindowUserPointer(window));
+    if (!self) {
+        return;
+    }
+    if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && !self->m_cursorCaptured) {
+        self->m_leftClickPending = true;
+    }
 }
 
 void Window::scrollCallback(GLFWwindow* window, double /*xoffset*/, double yoffset) {
